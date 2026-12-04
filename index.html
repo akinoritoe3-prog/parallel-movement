@@ -1,1 +1,888 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>三次関数の接線と平行移動ビジュアライザー (d = 32)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- KaTeX for clean mathematical rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+    onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
 
+  <style>
+    html, body {
+      height: 100vh;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    }
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #4f46e5;
+      height: 20px;
+      width: 20px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background-color: #4338ca;
+    }
+    canvas {
+      touch-action: none;
+    }
+    /* Desktop 3-column 100vh layout */
+    .app-main-grid {
+      width: 100%;
+      max-width: 1600px;
+      height: calc(100vh - 64px);
+      margin: 0 auto;
+      padding: 12px 20px;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: 320px 1fr 300px;
+      gap: 16px;
+    }
+    @media (max-width: 1120px) {
+      html, body {
+        height: auto;
+        overflow: auto;
+      }
+      .app-main-grid {
+        height: auto;
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex flex-col">
+
+  <!-- Header (Fixed 64px height) -->
+  <header class="h-16 bg-white border-b border-slate-200 px-5 shadow-xs shrink-0 flex items-center">
+    <div class="w-full max-w-[1600px] mx-auto flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white text-base font-bold shrink-0">f</span>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">
+            三次関数の接線と平行移動ビジュアライザー
+          </h1>
+          <p class="text-xs text-slate-500 truncate">
+            曲線 $C: y = x^3 - 3x^2 + x$ を $y$ 軸方向に $d$ 平行移動した $C'$ が接線 $l: y = 10x + 5$ に接する条件
+          </p>
+        </div>
+      </div>
+      <div class="shrink-0">
+        <span id="status-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 transition-colors whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-slate-400" id="status-dot"></span>
+          <span id="status-text">初期状態 (d = 0: C と C' は同一)</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content: 左に数式(320px)、中央にグラフ(1fr)、右にdのスライダー(300px)を配置 -->
+  <main class="app-main-grid">
+    
+    <!-- 左側: 数式・数値情報パネル -->
+    <section class="min-w-[300px] h-full bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between overflow-y-auto">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2 whitespace-nowrap">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          現在のグラフと接線の方程式
+        </h2>
+        <div class="space-y-2 text-xs">
+          <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col gap-0.5">
+            <span class="font-semibold text-slate-600">元の曲線 $C$</span>
+            <span class="font-mono font-bold text-slate-800 text-sm">$y = x^3 - 3x^2 + x$</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-rose-50/70 border border-rose-100 flex flex-col gap-0.5">
+            <span class="font-semibold text-rose-800">固定された接線 $l$</span>
+            <span class="font-mono font-bold text-rose-700 text-sm">$y = 10x + 5$</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-indigo-50/70 border border-indigo-100 flex flex-col gap-0.5">
+            <span class="font-semibold text-indigo-900">移動後の曲線 $C'$</span>
+            <span id="eq-c-prime" class="font-mono font-bold text-indigo-700 text-sm">y = x³ - 3x² + x</span>
+          </div>
+          <div id="box-m-prime" class="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col gap-0.5 transition-colors">
+            <span class="font-semibold text-emerald-900">$x=3$ での接線 $m'$</span>
+            <span id="eq-m-prime" class="font-mono font-bold text-emerald-700 text-sm">y = 10x - 27</span>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-0.5">
+            <span class="font-medium text-slate-600">直線 $l$ と $m'$ の $y$ 切片の差</span>
+            <span id="eq-diff" class="font-mono font-bold text-slate-800 text-sm">5 - (-27) = 32</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 表示オプション -->
+      <div class="mt-3 pt-3 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700 mb-2">表示オプション</p>
+        <div class="space-y-1.5 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="toggle-orig" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>元の曲線 $C$ と点 $P(-1,-5), Q(3,3)$</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="toggle-tangent-m" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>$x=3$ での接線 $m$ と接線 $m'$</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="toggle-arrows" checked class="rounded text-indigo-600 focus:ring-indigo-500">
+            <span>平行移動矢印（$Q \to Q'$ と目標 $(3,35)$）</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 中央: インタラクティブグラフ描画キャンバス -->
+    <section class="min-w-[480px] h-full bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col relative">
+      
+      <!-- Top Overlay Controls (Zoom / Reset / Quick Info) -->
+      <div class="flex items-center justify-between gap-2 px-3.5 py-2 bg-slate-50/90 border-b border-slate-200 text-xs shrink-0">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 font-medium text-slate-700 whitespace-nowrap">
+            <span class="w-3 h-0.5 bg-slate-400 inline-block border-b border-dashed border-slate-500"></span> $C$ (元)
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-medium text-indigo-700 whitespace-nowrap">
+            <span class="w-3.5 h-1 bg-indigo-600 rounded inline-block"></span> $C'$ (移動後)
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-medium text-rose-600 whitespace-nowrap">
+            <span class="w-3.5 h-0.5 bg-rose-600 inline-block"></span> 接線 $l$
+          </span>
+          <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700 whitespace-nowrap">
+            <span class="w-3.5 h-0.5 bg-emerald-600 inline-block"></span> 接線 $m'$
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-zoom-in" title="拡大" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+          </button>
+          <button id="btn-zoom-out" title="縮小" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
+          </button>
+          <button id="btn-reset-view" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium transition whitespace-nowrap">
+            表示リセット
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Container -->
+      <div id="canvas-wrapper" class="relative w-full flex-1 min-h-[360px] bg-white cursor-grab active:cursor-grabbing">
+        <canvas id="graphCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Floating Notification Banner when d = 32 -->
+        <div id="match-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white px-4 py-2 rounded-xl shadow-lg border border-emerald-400 flex items-center gap-2 text-xs font-bold whitespace-nowrap z-10 transition-all">
+          <svg class="w-4 h-4 text-emerald-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>接した！ d = 32 で C' は l に点 (3, 35) で接します</span>
+        </div>
+
+        <!-- Interaction Hint -->
+        <div class="absolute bottom-2.5 right-3 bg-white/85 backdrop-blur-xs px-2.5 py-1 rounded-md text-[11px] text-slate-500 border border-slate-200/80 pointer-events-none">
+          ドラッグで移動 / ホイールで拡大縮小
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側: d の操作スライダー＆コントロールパネル -->
+    <section class="min-w-[280px] h-full bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between overflow-y-auto">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900 mb-0.5 flex items-center gap-2 whitespace-nowrap">
+          <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          平行移動量 $d$ の操作
+        </h2>
+        <p class="text-xs text-slate-500 mb-3.5">$C': y = f(x) + d$</p>
+
+        <!-- 現在の d の値表示 -->
+        <div class="px-3.5 py-3 rounded-xl bg-indigo-50/80 border border-indigo-100 mb-4 flex items-center justify-between">
+          <span class="text-xs font-bold text-indigo-900 whitespace-nowrap">現在の $d$ の値</span>
+          <div class="flex items-baseline gap-1 whitespace-nowrap">
+            <span class="text-sm font-bold text-indigo-700">$d =$</span>
+            <span id="d-value-display" class="text-2xl font-mono font-bold text-indigo-700">0</span>
+          </div>
+        </div>
+
+        <!-- Range Slider (d = -10 to 45, step = 0.1) -->
+        <div class="mb-2">
+          <label for="d-slider" class="sr-only">平行移動量 d のスライダー</label>
+          <div class="relative pt-1 pb-8">
+            <input type="range" id="d-slider" min="-10" max="45" step="0.1" value="0" class="w-full">
+            <!-- Tick markers: range -10 to 45 (span 55). d=0 is at 10/55 = 18.18%, d=32 is at 42/55 = 76.36% -->
+            <div class="absolute top-7 left-0 right-0 h-6 text-[11px] font-medium select-none pointer-events-none">
+              <div style="left: 18.18%;" class="absolute -translate-x-1/2 flex flex-col items-center text-slate-500 whitespace-nowrap">
+                <span class="w-0.5 h-1.5 bg-slate-400 mb-0.5"></span>
+                <span>0</span>
+              </div>
+              <div style="left: 76.36%;" class="absolute -translate-x-1/2 flex flex-col items-center text-emerald-700 font-bold whitespace-nowrap">
+                <span class="w-0.5 h-1.5 bg-emerald-600 mb-0.5"></span>
+                <span>32 (接する)</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono px-0.5 mt-1">
+            <span>-10</span>
+            <span>45</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons & Animation -->
+      <div class="space-y-2 pt-3 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700 mb-1.5">プリセット・アニメーション</p>
+        <button id="btn-set-32" class="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <span>$d = 32$ に合わせる（$l$ と接する）</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-set-0" class="py-2 px-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition whitespace-nowrap">
+            $d = 0$（元）
+          </button>
+          <button id="btn-set-16" class="py-2 px-2.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition whitespace-nowrap">
+            $d = 16$（途中）
+          </button>
+        </div>
+        <button id="btn-animate" class="w-full py-2.5 px-3 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center justify-center gap-1.5 mt-1 whitespace-nowrap">
+          <svg id="play-icon" class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+          <span id="animate-label">0 → 32 アニメーション</span>
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // Mathematical Functions
+    // ==========================================
+    function f(x) {
+      return x * x * x - 3 * x * x + x;
+    }
+
+    function lineL(x) {
+      return 10 * x + 5;
+    }
+
+    function lineM(x, d = 0) {
+      return 10 * x - 27 + d;
+    }
+
+    // ==========================================
+    // Application State
+    // ==========================================
+    const state = {
+      d: 0,
+      // Viewport transformation: screenX = originX + mathX * scaleX
+      // Initial view frames P(-1,-5), Q(3,3), target Q'(3,35), and origin (0,0) comfortably
+      centerX: 1.1,
+      centerY: 14.0,
+      scaleX: 62,
+      scaleY: 7.8,
+      isDragging: false,
+      lastMouseX: 0,
+      lastMouseY: 0,
+      showOrig: true,
+      showTangentM: true,
+      showArrows: true,
+      animFrameId: null
+    };
+
+    // ==========================================
+    // DOM Elements
+    // ==========================================
+    const canvas = document.getElementById('graphCanvas');
+    const ctx = canvas.getContext('2d');
+    const wrapper = document.getElementById('canvas-wrapper');
+
+    const dSlider = document.getElementById('d-slider');
+    const dValueDisplay = document.getElementById('d-value-display');
+    const eqCPrime = document.getElementById('eq-c-prime');
+    const eqMPrime = document.getElementById('eq-m-prime');
+    const eqDiff = document.getElementById('eq-diff');
+    const boxMPrime = document.getElementById('box-m-prime');
+    const matchBanner = document.getElementById('match-banner');
+
+    const statusBadge = document.getElementById('status-badge');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+
+    const toggleOrig = document.getElementById('toggle-orig');
+    const toggleTangentM = document.getElementById('toggle-tangent-m');
+    const toggleArrows = document.getElementById('toggle-arrows');
+
+    const btnAnimate = document.getElementById('btn-animate');
+    const animateLabel = document.getElementById('animate-label');
+
+    // ==========================================
+    // Coordinate Conversion Helpers
+    // ==========================================
+    let canvasWidth = 800;
+    let canvasHeight = 600;
+
+    function resizeCanvas() {
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvasWidth = rect.width;
+      canvasHeight = rect.height;
+      canvas.width = Math.round(canvasWidth * dpr);
+      canvas.height = Math.round(canvasHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function toScreenX(mathX) {
+      return canvasWidth / 2 + (mathX - state.centerX) * state.scaleX;
+    }
+
+    function toScreenY(mathY) {
+      return canvasHeight / 2 - (mathY - state.centerY) * state.scaleY;
+    }
+
+    function toMathX(screenX) {
+      return state.centerX + (screenX - canvasWidth / 2) / state.scaleX;
+    }
+
+    function toMathY(screenY) {
+      return state.centerY - (screenY - canvasHeight / 2) / state.scaleY;
+    }
+
+    // ==========================================
+    // Drawing Helpers
+    // ==========================================
+    function drawArrow(fromX, fromY, toX, toY, color, lineWidth = 2, dashed = false) {
+      const headLength = 9;
+      const dx = toX - fromX;
+      const dy = toY - fromY;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) return;
+
+      const angle = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = lineWidth;
+      if (dashed) ctx.setLineDash([4, 4]);
+
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(toX, toY);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(
+        toX - headLength * Math.cos(angle - Math.PI / 6),
+        toY - headLength * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        toX - headLength * Math.cos(angle + Math.PI / 6),
+        toY - headLength * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPoint(mathX, mathY, color, radius = 5, label = '', labelOffset = { x: 8, y: -8 }, fillWhite = false) {
+      const sx = toScreenX(mathX);
+      const sy = toScreenY(mathY);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = fillWhite ? '#ffffff' : color;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+
+      if (label) {
+        ctx.font = '600 12px "Inter", "Noto Sans JP", sans-serif';
+        const metrics = ctx.measureText(label);
+        const padX = 5;
+        const boxW = metrics.width + padX * 2;
+        const boxH = 20;
+        const lx = sx + labelOffset.x;
+        const ly = sy + labelOffset.y;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.9)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(lx - padX, ly - 14, boxW, boxH, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.fillText(label, lx, ly);
+      }
+      ctx.restore();
+    }
+
+    // ==========================================
+    // Main Render Loop
+    // ==========================================
+    function draw() {
+      ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+      const minMathX = toMathX(0);
+      const maxMathX = toMathX(canvasWidth);
+      const minMathY = toMathY(canvasHeight);
+      const maxMathY = toMathY(0);
+
+      // 1. Draw Grid Lines
+      ctx.save();
+      ctx.lineWidth = 1;
+
+      const xStep = state.scaleX < 30 ? 2 : 1;
+      const startX = Math.floor(minMathX / xStep) * xStep;
+      for (let gx = startX; gx <= maxMathX; gx += xStep) {
+        const sx = toScreenX(gx);
+        ctx.strokeStyle = gx === 0 ? '#94a3b8' : '#f1f5f9';
+        ctx.lineWidth = gx === 0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, canvasHeight);
+        ctx.stroke();
+
+        if (gx !== 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px "Inter", sans-serif';
+          const axisY = Math.min(Math.max(toScreenY(0) + 14, 14), canvasHeight - 6);
+          ctx.fillText(String(gx), sx - 4, axisY);
+        }
+      }
+
+      const yStep = state.scaleY < 6 ? 10 : 5;
+      const startY = Math.floor(minMathY / yStep) * yStep;
+      for (let gy = startY; gy <= maxMathY; gy += yStep) {
+        const sy = toScreenY(gy);
+        ctx.strokeStyle = gy === 0 ? '#94a3b8' : '#f1f5f9';
+        ctx.lineWidth = gy === 0 ? 1.5 : 1;
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(canvasWidth, sy);
+        ctx.stroke();
+
+        if (gy !== 0) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '11px "Inter", sans-serif';
+          const axisX = Math.min(Math.max(toScreenX(0) + 6, 6), canvasWidth - 28);
+          ctx.fillText(String(gy), axisX, sy + 4);
+        }
+      }
+
+      // Origin 'O' label
+      const ox = toScreenX(0);
+      const oy = toScreenY(0);
+      if (ox >= 0 && ox <= canvasWidth && oy >= 0 && oy <= canvasHeight) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 11px "Inter", sans-serif';
+        ctx.fillText('O', ox - 13, oy + 14);
+      }
+      ctx.restore();
+
+      const isMatched = Math.abs(state.d - 32) < 0.05;
+
+      // 2. Draw Original Curve C: y = f(x)
+      if (state.showOrig) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        let started = false;
+        const stepPx = 2;
+        for (let px = 0; px <= canvasWidth; px += stepPx) {
+          const mx = toMathX(px);
+          const my = f(mx);
+          const py = toScreenY(my);
+          if (py >= -500 && py <= canvasHeight + 500) {
+            if (!started) {
+              ctx.moveTo(px, py);
+              started = true;
+            } else {
+              ctx.lineTo(px, py);
+            }
+          } else {
+            started = false;
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Draw Tangent Line m (at x=3 on C): y = 10x - 27
+      if (state.showTangentM && state.showOrig) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, toScreenY(lineM(minMathX, 0)));
+        ctx.lineTo(canvasWidth, toScreenY(lineM(maxMathX, 0)));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Draw Translated Tangent Line m' (at x=3 on C'): y = 10x - 27 + d
+      if (state.showTangentM) {
+        ctx.save();
+        ctx.strokeStyle = isMatched ? '#059669' : '#10b981';
+        ctx.lineWidth = isMatched ? 3.5 : 2;
+        if (!isMatched) ctx.setLineDash([7, 4]);
+        ctx.beginPath();
+        ctx.moveTo(0, toScreenY(lineM(minMathX, state.d)));
+        ctx.lineTo(canvasWidth, toScreenY(lineM(maxMathX, state.d)));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Draw Fixed Tangent Line l: y = 10x + 5
+      ctx.save();
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 2.5;
+      if (isMatched) ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, toScreenY(lineL(minMathX)));
+      ctx.lineTo(canvasWidth, toScreenY(lineL(maxMathX)));
+      ctx.stroke();
+      ctx.restore();
+
+      // 6. Draw Translated Curve C': y = f(x) + d
+      ctx.save();
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      let startedCPrime = false;
+      for (let px = 0; px <= canvasWidth; px += 2) {
+        const mx = toMathX(px);
+        const my = f(mx) + state.d;
+        const py = toScreenY(my);
+        if (py >= -500 && py <= canvasHeight + 500) {
+          if (!startedCPrime) {
+            ctx.moveTo(px, py);
+            startedCPrime = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        } else {
+          startedCPrime = false;
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // 7. Draw Translation Arrows (x = 3 vertical shift Q(3,3) -> Q'(3, 3+d))
+      if (state.showArrows) {
+        const x3Screen = toScreenX(3);
+        const yQScreen = toScreenY(3);
+        const yQPrimeScreen = toScreenY(3 + state.d);
+        const yTargetScreen = toScreenY(35);
+
+        // Vertical guide line at x = 3
+        ctx.save();
+        ctx.strokeStyle = 'rgba(99, 102, 241, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x3Screen, Math.min(yQScreen, yTargetScreen) - 15);
+        ctx.lineTo(x3Screen, Math.max(yQScreen, yTargetScreen) + 15);
+        ctx.stroke();
+        ctx.restore();
+
+        // Arrow from Q(3,3) to Q'(3, 3+d)
+        if (Math.abs(state.d) > 0.5) {
+          drawArrow(x3Screen, yQScreen, x3Screen, yQPrimeScreen, '#4f46e5', 2.5, false);
+
+          // Label for d next to the arrow
+          const midY = (yQScreen + yQPrimeScreen) / 2;
+          ctx.save();
+          ctx.font = 'bold 12px "Inter", sans-serif';
+          const dText = `d = ${Number.isInteger(state.d) ? state.d : state.d.toFixed(1)}`;
+          const tw = ctx.measureText(dText).width;
+          ctx.fillStyle = 'rgba(238, 242, 255, 0.95)';
+          ctx.strokeStyle = '#c7d2fe';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(x3Screen - tw - 18, midY - 10, tw + 10, 20, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#4338ca';
+          ctx.fillText(dText, x3Screen - tw - 13, midY + 4);
+          ctx.restore();
+        }
+      }
+
+      // 8. Draw Key Points
+      if (state.showOrig) {
+        // Point P(-1, -5) where l touches C
+        drawPoint(-1, -5, '#e11d48', 5, 'P(-1, -5)', { x: -78, y: 18 });
+        // Point Q(3, 3) where m touches C
+        drawPoint(3, 3, '#64748b', 5, 'Q(3, 3)', { x: 10, y: 6 });
+      }
+
+      // Target Point (3, 35) on l
+      if (!isMatched) {
+        drawPoint(3, 35, '#e11d48', 5, '目標 (3, 35)', { x: 10, y: -6 }, true);
+      }
+
+      // Moving Point Q'(3, 3 + d) on C'
+      const qPrimeY = Number((3 + state.d).toFixed(1));
+      const qPrimeLabel = isMatched
+        ? `接点 Q'(3, 35) [一致！]`
+        : `Q'(3, ${qPrimeY})`;
+      drawPoint(
+        3,
+        3 + state.d,
+        isMatched ? '#059669' : '#4f46e5',
+        isMatched ? 7 : 5.5,
+        qPrimeLabel,
+        { x: 10, y: 5 }
+      );
+    }
+
+    // ==========================================
+    // State Update & UI Synchronization
+    // ==========================================
+    function formatSignedConst(val) {
+      const rounded = Number(val.toFixed(1));
+      if (rounded === 0) return '';
+      return rounded > 0 ? ` + ${rounded}` : ` - ${Math.abs(rounded)}`;
+    }
+
+    function updateD(newD, fromSlider = false) {
+      // Snap gently near d = 32 or d = 0 when dragging slider
+      let val = Number(newD);
+      if (fromSlider) {
+        if (Math.abs(val - 32) < 0.35) val = 32;
+        else if (Math.abs(val - 0) < 0.3) val = 0;
+      }
+      val = Math.max(-10, Math.min(45, Number(val.toFixed(1))));
+      state.d = val;
+
+      if (!fromSlider) {
+        dSlider.value = val;
+      } else {
+        dSlider.value = val;
+      }
+
+      const dStr = Number.isInteger(val) ? String(val) : val.toFixed(1);
+      dValueDisplay.textContent = dStr;
+
+      // Update equations
+      eqCPrime.textContent = `y = x³ - 3x² + x${formatSignedConst(val)}`;
+      const mIntercept = Number((-27 + val).toFixed(1));
+      eqMPrime.textContent = `y = 10x${formatSignedConst(mIntercept)}`;
+
+      const diff = Number((5 - mIntercept).toFixed(1));
+      const mInterceptFormatted = mIntercept < 0 ? `(${mIntercept})` : `${mIntercept}`;
+      eqDiff.textContent = `5 - ${mInterceptFormatted} = ${diff}`;
+
+      // Check tangency condition (d === 32)
+      const isMatched = Math.abs(val - 32) < 0.05;
+      if (isMatched) {
+        matchBanner.classList.remove('hidden');
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 transition-colors whitespace-nowrap';
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-ping';
+        statusText.textContent = 'd = 32：曲線 C\' が直線 l に接しました！';
+        boxMPrime.className = 'px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-400 flex flex-col gap-0.5 transition-colors';
+      } else {
+        matchBanner.classList.add('hidden');
+        boxMPrime.className = 'px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col gap-0.5 transition-colors';
+        if (val === 0) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 transition-colors whitespace-nowrap';
+          statusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+          statusText.textContent = '初期状態 (d = 0: C と C\' は同一)';
+        } else if (val < 32) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 transition-colors whitespace-nowrap';
+          statusDot.className = 'w-2 h-2 rounded-full bg-indigo-500';
+          statusText.textContent = `平行移動中 (あと +${(32 - val).toFixed(1)} で接します)`;
+        } else {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 transition-colors whitespace-nowrap';
+          statusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          statusText.textContent = `d > 32 (直線 l と 2点で交差中)`;
+        }
+      }
+
+      draw();
+    }
+
+    // ==========================================
+    // Animation Logic (0 -> 32)
+    // ==========================================
+    function stopAnimation() {
+      if (state.animFrameId !== null) {
+        cancelAnimationFrame(state.animFrameId);
+        state.animFrameId = null;
+        animateLabel.textContent = '0 → 32 アニメーション';
+      }
+    }
+
+    function startAnimation() {
+      if (state.animFrameId !== null) {
+        stopAnimation();
+        return;
+      }
+
+      animateLabel.textContent = '停止';
+      let current = state.d >= 32 ? 0 : state.d;
+      updateD(current);
+
+      const duration = 2200; // ms
+      const startVal = current;
+      const targetVal = 32;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        // Smooth easeInOutCubic
+        const ease = progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+        const nextD = startVal + (targetVal - startVal) * ease;
+        updateD(nextD);
+
+        if (progress < 1) {
+          state.animFrameId = requestAnimationFrame(step);
+        } else {
+          updateD(32);
+          state.animFrameId = null;
+          animateLabel.textContent = '0 → 32 アニメーション';
+        }
+      }
+
+      state.animFrameId = requestAnimationFrame(step);
+    }
+
+    // ==========================================
+    // Event Listeners
+    // ==========================================
+    dSlider.addEventListener('input', (e) => {
+      stopAnimation();
+      updateD(e.target.value, true);
+    });
+
+    document.getElementById('btn-set-0').addEventListener('click', () => {
+      stopAnimation();
+      updateD(0);
+    });
+
+    document.getElementById('btn-set-16').addEventListener('click', () => {
+      stopAnimation();
+      updateD(16);
+    });
+
+    document.getElementById('btn-set-32').addEventListener('click', () => {
+      stopAnimation();
+      updateD(32);
+    });
+
+    btnAnimate.addEventListener('click', startAnimation);
+
+    toggleOrig.addEventListener('change', (e) => {
+      state.showOrig = e.target.checked;
+      draw();
+    });
+
+    toggleTangentM.addEventListener('change', (e) => {
+      state.showTangentM = e.target.checked;
+      draw();
+    });
+
+    toggleArrows.addEventListener('change', (e) => {
+      state.showArrows = e.target.checked;
+      draw();
+    });
+
+    // Zoom & Reset controls
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      state.scaleX *= 1.25;
+      state.scaleY *= 1.25;
+      draw();
+    });
+
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      state.scaleX /= 1.25;
+      state.scaleY /= 1.25;
+      draw();
+    });
+
+    document.getElementById('btn-reset-view').addEventListener('click', () => {
+      state.centerX = 1.1;
+      state.centerY = 14.0;
+      state.scaleX = 62;
+      state.scaleY = 7.8;
+      draw();
+    });
+
+    // Canvas Panning (Mouse & Touch)
+    canvas.addEventListener('pointerdown', (e) => {
+      state.isDragging = true;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!state.isDragging) return;
+      const dx = e.clientX - state.lastMouseX;
+      const dy = e.clientY - state.lastMouseY;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+
+      state.centerX -= dx / state.scaleX;
+      state.centerY += dy / state.scaleY;
+      draw();
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      state.isDragging = false;
+      canvas.releasePointerCapture(e.pointerId);
+    });
+
+    // Canvas Wheel Zoom
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.12 : 0.89;
+      state.scaleX = Math.max(15, Math.min(250, state.scaleX * zoomFactor));
+      state.scaleY = Math.max(2, Math.min(40, state.scaleY * zoomFactor));
+      draw();
+    }, { passive: false });
+
+    // Initialize on load and resize
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      updateD(0);
+    });
+  </script>
+</body>
+</html>
